@@ -29,129 +29,254 @@ let servicesRefreshPromise = null;
    FETCH AND BUILD SERVICES CACHE
 ===================================================== */
 
+// const refreshServicesCache = async () => {
+//   // Prevent simultaneous requests from refreshing the
+//   // same provider data multiple times.
+//   if (servicesRefreshPromise) {
+//     return servicesRefreshPromise;
+//   }
+
+//   servicesRefreshPromise = (async () => {
+//     try {
+//       const [servicesRes, pricingRes] = await Promise.all([
+//         axios.get(
+//           `${SMSPOOL_BASE_URL}/service/retrieve_all`,
+//           {
+//             params: { key: API_KEY },
+//             timeout: SERVICES_REQUEST_TIMEOUT,
+//           }
+//         ),
+
+//         axios.get(
+//           `${SMSPOOL_BASE_URL}/request/pricing`,
+//           {
+//             params: { key: API_KEY },
+//             timeout: SERVICES_REQUEST_TIMEOUT,
+//           }
+//         ),
+//       ]);
+
+//       const rawServices = servicesRes.data;
+//       const rawPricing = pricingRes.data;
+
+//       if (
+//         !Array.isArray(rawServices) ||
+//         !Array.isArray(rawPricing)
+//       ) {
+//         throw new Error("Invalid SMSPool services or pricing response");
+//       }
+
+//       // Group prices once instead of scanning the complete
+//       // pricing list separately for every service.
+//       const pricingMap = new Map();
+
+//       for (const item of rawPricing) {
+//         if (
+//           item.service == null ||
+//           item.country == null ||
+//           item.price == null ||
+//           item.pool == null
+//         ) {
+//           continue;
+//         }
+
+//         const basePrice = Number(item.price);
+
+//         if (!Number.isFinite(basePrice) || basePrice <= 0) {
+//           continue;
+//         }
+
+//         const countryId = String(item.country);
+//         const serviceId = String(item.service);
+
+//         const basePriceNGN = basePrice * USD_TO_NGN;
+
+//         const priceNGN = Math.ceil(
+//           basePriceNGN * MARKUP_MULTIPLIER
+//         );
+
+//         let countryMap = pricingMap.get(serviceId);
+
+//         if (!countryMap) {
+//           countryMap = new Map();
+//           pricingMap.set(serviceId, countryMap);
+//         }
+
+//         const current = countryMap.get(countryId);
+
+//         // Keep the cheapest price and its matching pool.
+//         if (!current || priceNGN < current.priceNGN) {
+//           countryMap.set(countryId, {
+//             countryID: countryId,
+//             pool: item.pool,
+//             basePriceNGN,
+//             priceNGN,
+//           });
+//         }
+//       }
+
+//       const services = rawServices.map((service) => {
+//         const countryMap = pricingMap.get(String(service.ID));
+
+//         return {
+//           ID: String(service.ID),
+//           name: service.name,
+//           pricing: countryMap
+//             ? Array.from(countryMap.values())
+//             : [],
+//         };
+//       });
+
+//       // Update the cache only after BOTH provider requests
+//       // and the data transformation succeed.
+//       servicesCache = {
+//         data: services,
+//         updatedAt: Date.now(),
+//       };
+
+//       console.log(
+//         `SMSPool services cache refreshed: ${services.length} services`
+//       );
+
+//       return services;
+//     } catch (err) {
+//       console.error(
+//         "SMSPool cache refresh failed:",
+//         err.response?.data || err.message
+//       );
+
+//       throw err;
+//     } finally {
+//       servicesRefreshPromise = null;
+//     }
+//   })();
+
+//   return servicesRefreshPromise;
+// };
+
+
 const refreshServicesCache = async () => {
-  // Prevent simultaneous requests from refreshing the
-  // same provider data multiple times.
-  if (servicesRefreshPromise) {
-    return servicesRefreshPromise;
-  }
-
-  servicesRefreshPromise = (async () => {
-    try {
-      const [servicesRes, pricingRes] = await Promise.all([
-        axios.get(
-          `${SMSPOOL_BASE_URL}/service/retrieve_all`,
-          {
-            params: { key: API_KEY },
-            timeout: SERVICES_REQUEST_TIMEOUT,
-          }
-        ),
-
-        axios.get(
-          `${SMSPOOL_BASE_URL}/request/pricing`,
-          {
-            params: { key: API_KEY },
-            timeout: SERVICES_REQUEST_TIMEOUT,
-          }
-        ),
-      ]);
-
-      const rawServices = servicesRes.data;
-      const rawPricing = pricingRes.data;
-
-      if (
-        !Array.isArray(rawServices) ||
-        !Array.isArray(rawPricing)
-      ) {
-        throw new Error("Invalid SMSPool services or pricing response");
-      }
-
-      // Group prices once instead of scanning the complete
-      // pricing list separately for every service.
-      const pricingMap = new Map();
-
-      for (const item of rawPricing) {
-        if (
-          item.service == null ||
-          item.country == null ||
-          item.price == null ||
-          item.pool == null
-        ) {
-          continue;
-        }
-
-        const basePrice = Number(item.price);
-
-        if (!Number.isFinite(basePrice) || basePrice <= 0) {
-          continue;
-        }
-
-        const countryId = String(item.country);
-        const serviceId = String(item.service);
-
-        const basePriceNGN = basePrice * USD_TO_NGN;
-
-        const priceNGN = Math.ceil(
-          basePriceNGN * MARKUP_MULTIPLIER
-        );
-
-        let countryMap = pricingMap.get(serviceId);
-
-        if (!countryMap) {
-          countryMap = new Map();
-          pricingMap.set(serviceId, countryMap);
-        }
-
-        const current = countryMap.get(countryId);
-
-        // Keep the cheapest price and its matching pool.
-        if (!current || priceNGN < current.priceNGN) {
-          countryMap.set(countryId, {
-            countryID: countryId,
-            pool: item.pool,
-            basePriceNGN,
-            priceNGN,
-          });
-        }
-      }
-
-      const services = rawServices.map((service) => {
-        const countryMap = pricingMap.get(String(service.ID));
-
-        return {
-          ID: String(service.ID),
-          name: service.name,
-          pricing: countryMap
-            ? Array.from(countryMap.values())
-            : [],
-        };
-      });
-
-      // Update the cache only after BOTH provider requests
-      // and the data transformation succeed.
-      servicesCache = {
-        data: services,
-        updatedAt: Date.now(),
-      };
-
-      console.log(
-        `SMSPool services cache refreshed: ${services.length} services`
-      );
-
-      return services;
-    } catch (err) {
-      console.error(
-        "SMSPool cache refresh failed:",
-        err.response?.data || err.message
-      );
-
-      throw err;
-    } finally {
-      servicesRefreshPromise = null;
+    if (servicesRefreshPromise) {
+        return servicesRefreshPromise;
     }
-  })();
 
-  return servicesRefreshPromise;
+    servicesRefreshPromise = (async () => {
+        try {
+            const [servicesRes, pricingRes] = await Promise.all([
+                axios.get(`${SMSPOOL_BASE_URL}/service/retrieve_all`, {
+                    params: { key: API_KEY },
+                    timeout: SERVICES_REQUEST_TIMEOUT,
+                }),
+
+                axios.get(`${SMSPOOL_BASE_URL}/request/pricing`, {
+                    params: { key: API_KEY },
+                    timeout: SERVICES_REQUEST_TIMEOUT,
+                }),
+            ]);
+
+            const rawServices = servicesRes.data;
+            const rawPricing = pricingRes.data;
+
+            if (!Array.isArray(rawServices) || !Array.isArray(rawPricing)) {
+                throw new Error("Invalid SMSPool services or pricing response");
+            }
+
+            // Group pricing by service, country and pool.
+            const pricingMap = new Map();
+
+            for (const item of rawPricing) {
+                if (
+                    item.service == null ||
+                    item.country == null ||
+                    item.price == null ||
+                    item.pool == null
+                ) {
+                    continue;
+                }
+
+                const basePrice = Number(item.price);
+
+                if (!Number.isFinite(basePrice) || basePrice <= 0) {
+                    continue;
+                }
+
+                const serviceId = String(item.service);
+                const countryId = String(item.country);
+                const poolId = String(item.pool);
+
+                const basePriceNGN = basePrice * USD_TO_NGN;
+
+                const priceNGN = Math.ceil(
+                    basePriceNGN * MARKUP_MULTIPLIER
+                );
+
+                if (!pricingMap.has(serviceId)) {
+                    pricingMap.set(serviceId, new Map());
+                }
+
+                const countryMap = pricingMap.get(serviceId);
+
+                if (!countryMap.has(countryId)) {
+                    countryMap.set(countryId, new Map());
+                }
+
+                const poolMap = countryMap.get(countryId);
+                const existing = poolMap.get(poolId);
+
+                // Keep one price record per pool.
+                if (!existing || priceNGN < existing.priceNGN) {
+                    poolMap.set(poolId, {
+                        countryID: countryId,
+                        pool: item.pool,
+                        basePriceNGN,
+                        priceNGN,
+                    });
+                }
+            }
+
+            const services = rawServices.map((service) => {
+                const countryMap = pricingMap.get(String(service.ID));
+
+                const pricing = [];
+
+                if (countryMap) {
+                    for (const poolMap of countryMap.values()) {
+                        pricing.push(...poolMap.values());
+                    }
+                }
+
+                pricing.sort((a, b) => a.priceNGN - b.priceNGN);
+
+                return {
+                    ID: String(service.ID),
+                    name: service.name,
+                    pricing,
+                };
+            });
+
+            servicesCache = {
+                data: services,
+                updatedAt: Date.now(),
+            };
+
+            console.log(
+                `SMSPool services cache refreshed: ${services.length} services`
+            );
+
+            return services;
+        } catch (err) {
+            console.error(
+                "SMSPool cache refresh failed:",
+                err.response?.data || err.message
+            );
+
+            throw err;
+        } finally {
+            servicesRefreshPromise = null;
+        }
+    })();
+
+    return servicesRefreshPromise;
 };
 
 
@@ -440,275 +565,495 @@ const getServers = async (req, res) => {
 //   }
 // };
 
+
+const buyNumber = async (req, res) => {
+    const { country, service, pool } = req.body;
+
+    if (country == null || service == null || pool == null) {
+        return res.status(400).json({
+            success: 0,
+            message: "Country, service and pool are required",
+        });
+    }
+
+    try {
+        const user = await User.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: 0,
+                message: "User not found",
+            });
+        }
+
+        // Get the current price for the exact selected pool.
+        const pricingRes = await axios.get(
+            `${SMSPOOL_BASE_URL}/request/pricing`,
+            {
+                params: { key: API_KEY },
+                timeout: SERVICES_REQUEST_TIMEOUT,
+            }
+        );
+
+        const selectedPricing = pricingRes.data.find((item) =>
+            String(item.service) === String(service) &&
+            String(item.country) === String(country) &&
+            String(item.pool) === String(pool)
+        );
+
+        if (!selectedPricing) {
+            return res.status(400).json({
+                success: 0,
+                message: "Selected pool is unavailable. Please refresh prices.",
+            });
+        }
+
+        const basePrice = Number(selectedPricing.price);
+
+        if (!Number.isFinite(basePrice) || basePrice <= 0) {
+            return res.status(400).json({
+                success: 0,
+                message: "Invalid pool price",
+            });
+        }
+
+        const basePriceNGN = basePrice * USD_TO_NGN;
+
+        const sellingPriceNGN = Math.ceil(
+            basePriceNGN * MARKUP_MULTIPLIER
+        );
+
+        if (user.walletBalanceNGN < sellingPriceNGN) {
+            return res.status(400).json({
+                success: 0,
+                message: "Insufficient balance for the selected pool",
+            });
+        }
+
+        // Get country details.
+        const countryRes = await axios.get(
+            `${SMSPOOL_BASE_URL}/country/retrieve_all`,
+            {
+                params: { key: API_KEY },
+            }
+        );
+
+        const selectedCountry = countryRes.data.find(
+            (item) => String(item.ID) === String(country)
+        );
+
+        if (!selectedCountry) {
+            return res.status(400).json({
+                success: 0,
+                message: "Invalid country selected",
+            });
+        }
+
+        // Get service details.
+        const servicesRes = await axios.get(
+            `${SMSPOOL_BASE_URL}/service/retrieve_all`,
+            {
+                params: { key: API_KEY },
+            }
+        );
+
+        const selectedService = servicesRes.data.find(
+            (item) => String(item.ID) === String(service)
+        );
+
+        if (!selectedService) {
+            return res.status(400).json({
+                success: 0,
+                message: "Invalid service selected",
+            });
+        }
+
+        // Purchase from the selected pool.
+        const purchaseRes = await axios.post(
+            `${SMSPOOL_BASE_URL}/purchase/sms`,
+            null,
+            {
+                params: {
+                    key: API_KEY,
+                    country,
+                    service,
+                    pool,
+                    quantity: 1,
+                },
+                timeout: SERVICES_REQUEST_TIMEOUT,
+            }
+        );
+
+        const purchase = purchaseRes.data;
+
+        if (!purchase || Number(purchase.success) === 0) {
+            return res.status(400).json({
+                success: 0,
+                message: purchase?.message || "Purchase failed",
+            });
+        }
+
+        const { number, orderid } = purchase;
+
+        if (!number || !orderid) {
+            return res.status(502).json({
+                success: 0,
+                message: "Invalid purchase response from SMSPool",
+            });
+        }
+
+        // If SMSPool reports the pool, verify it.
+        if (
+            purchase.pool != null &&
+            String(purchase.pool) !== String(pool)
+        ) {
+            console.error("SMSPool pool mismatch:", {
+                requestedPool: pool,
+                returnedPool: purchase.pool,
+                orderid,
+            });
+
+            return res.status(502).json({
+                success: 0,
+                message: "Pool mismatch. Please contact support.",
+            });
+        }
+
+        // Deduct the selected pool's price.
+        user.walletBalanceNGN -= sellingPriceNGN;
+        await user.save();
+
+        // Save order.
+        const order = new Order({
+            user: user._id,
+
+            service: {
+                id: String(service),
+                name: selectedService.name,
+            },
+
+            country: {
+                id: String(country),
+                code: selectedCountry.short_name,
+            },
+
+            orderid,
+            number,
+            pool: purchase.pool ?? pool,
+
+            baseCost: basePriceNGN,
+            priceCharged: sellingPriceNGN,
+            profit: sellingPriceNGN - basePriceNGN,
+
+            successRate: 0,
+            status: "waiting",
+        });
+
+        await order.save();
+
+        return res.json({
+            success: 1,
+            message: "Number purchased successfully",
+
+            data: {
+                number,
+                orderid,
+                pool: purchase.pool ?? pool,
+                pricePaid: sellingPriceNGN,
+                countryCode: selectedCountry.short_name,
+                serviceName: selectedService.name,
+            },
+
+            remainingBalance: user.walletBalanceNGN,
+        });
+
+    } catch (err) {
+        console.error(
+            "Buy Error:",
+            err.response?.data || err.message
+        );
+
+        return res.status(500).json({
+            success: 0,
+            message:
+                err.response?.data?.message ||
+                "Purchase failed",
+        });
+    }
+};
+
+
 /* =====================================================
    BUY NUMBER (LIVE PRICE + AUTO POOL SELECTION)
 ===================================================== */
-const buyNumber = async (req, res) => {
-  const { country, service } = req.body;
+// const buyNumber = async (req, res) => {
+//   const { country, service } = req.body;
 
-  if (!country || !service) {
-    return res.status(400).json({
-      success: 0,
-      message: "Country and service are required",
-    });
-  }
+//   if (!country || !service) {
+//     return res.status(400).json({
+//       success: 0,
+//       message: "Country and service are required",
+//     });
+//   }
 
-  try {
-    /* ==========================
-       GET USER
-    ========================== */
-    const user = await User.findById(req.user.id);
+//   try {
+//     /* ==========================
+//        GET USER
+//     ========================== */
+//     const user = await User.findById(req.user.id);
 
-    if (!user) {
-      return res.status(404).json({
-        success: 0,
-        message: "User not found",
-      });
-    }
+//     if (!user) {
+//       return res.status(404).json({
+//         success: 0,
+//         message: "User not found",
+//       });
+//     }
 
-    /* ==========================
-       GET LIVE PRICE
-       (prevents surge losses)
-    ========================== */
+//     /* ==========================
+//        GET LIVE PRICE
+//        (prevents surge losses)
+//     ========================== */
 
-    const livePriceRes = await axios.post(
-      `${SMSPOOL_BASE_URL}/request/price`,
-      null,
-      {
-        params: {
-          key: API_KEY,
-          country,
-          service,
-        },
-      }
-    );
+//     const livePriceRes = await axios.post(
+//       `${SMSPOOL_BASE_URL}/request/price`,
+//       null,
+//       {
+//         params: {
+//           key: API_KEY,
+//           country,
+//           service,
+//         },
+//       }
+//     );
 
-    if (
-      !livePriceRes.data ||
-      !livePriceRes.data.price
-    ) {
-      return res.status(400).json({
-        success: 0,
-        message:
-          "Service unavailable for this country",
-      });
-    }
+//     if (
+//       !livePriceRes.data ||
+//       !livePriceRes.data.price
+//     ) {
+//       return res.status(400).json({
+//         success: 0,
+//         message:
+//           "Service unavailable for this country",
+//       });
+//     }
 
-    const basePriceNGN =
-      Number(livePriceRes.data.price) *
-      USD_TO_NGN;
+//     const basePriceNGN =
+//       Number(livePriceRes.data.price) *
+//       USD_TO_NGN;
 
-    const sellingPriceNGN = Math.ceil(
-      basePriceNGN *
-      MARKUP_MULTIPLIER
-    );
+//     const sellingPriceNGN = Math.ceil(
+//       basePriceNGN *
+//       MARKUP_MULTIPLIER
+//     );
 
-    const successRate =
-      livePriceRes.data.success_rate || 0;
+//     const successRate =
+//       livePriceRes.data.success_rate || 0;
 
-    /* ==========================
-       CHECK WALLET BALANCE
-    ========================== */
+//     /* ==========================
+//        CHECK WALLET BALANCE
+//     ========================== */
 
-    if (
-      user.walletBalanceNGN <
-      sellingPriceNGN
-    ) {
-      return res.status(400).json({
-        success: 0,
-        message:
-          "Insufficient balance",
-      });
-    }
+//     if (
+//       user.walletBalanceNGN <
+//       sellingPriceNGN
+//     ) {
+//       return res.status(400).json({
+//         success: 0,
+//         message:
+//           "Insufficient balance",
+//       });
+//     }
 
-    /* ==========================
-       GET COUNTRY
-    ========================== */
+//     /* ==========================
+//        GET COUNTRY
+//     ========================== */
 
-    const countryRes = await axios.get(
-      `${SMSPOOL_BASE_URL}/country/retrieve_all`,
-      {
-        params: {
-          key: API_KEY,
-        },
-      }
-    );
+//     const countryRes = await axios.get(
+//       `${SMSPOOL_BASE_URL}/country/retrieve_all`,
+//       {
+//         params: {
+//           key: API_KEY,
+//         },
+//       }
+//     );
 
-    const selectedCountry =
-      countryRes.data.find(
-        (c) =>
-          String(c.ID) ===
-          String(country)
-      );
+//     const selectedCountry =
+//       countryRes.data.find(
+//         (c) =>
+//           String(c.ID) ===
+//           String(country)
+//       );
 
-    if (!selectedCountry) {
-      return res.status(400).json({
-        success: 0,
-        message:
-          "Invalid country selected",
-      });
-    }
+//     if (!selectedCountry) {
+//       return res.status(400).json({
+//         success: 0,
+//         message:
+//           "Invalid country selected",
+//       });
+//     }
 
-    /* ==========================
-       GET SERVICE
-    ========================== */
+//     /* ==========================
+//        GET SERVICE
+//     ========================== */
 
-    const servicesRes = await axios.get(
-      `${SMSPOOL_BASE_URL}/service/retrieve_all`,
-      {
-        params: {
-          key: API_KEY,
-        },
-      }
-    );
+//     const servicesRes = await axios.get(
+//       `${SMSPOOL_BASE_URL}/service/retrieve_all`,
+//       {
+//         params: {
+//           key: API_KEY,
+//         },
+//       }
+//     );
 
-    const selectedService =
-      servicesRes.data.find(
-        (s) =>
-          String(s.ID) ===
-          String(service)
-      );
+//     const selectedService =
+//       servicesRes.data.find(
+//         (s) =>
+//           String(s.ID) ===
+//           String(service)
+//       );
 
-    if (!selectedService) {
-      return res.status(400).json({
-        success: 0,
-        message:
-          "Invalid service selected",
-      });
-    }
+//     if (!selectedService) {
+//       return res.status(400).json({
+//         success: 0,
+//         message:
+//           "Invalid service selected",
+//       });
+//     }
 
-    /* ==========================
-       PURCHASE
-       SMSPool auto-selects pool
-    ========================== */
+//     /* ==========================
+//        PURCHASE
+//        SMSPool auto-selects pool
+//     ========================== */
 
-    const purchaseRes =
-      await axios.post(
-        `${SMSPOOL_BASE_URL}/purchase/sms`,
-        null,
-        {
-          params: {
-            key: API_KEY,
-            country,
-            service,
-            quantity: 1,
-          },
-        }
-      );
+//     const purchaseRes =
+//       await axios.post(
+//         `${SMSPOOL_BASE_URL}/purchase/sms`,
+//         null,
+//         {
+//           params: {
+//             key: API_KEY,
+//             country,
+//             service,
+//             quantity: 1,
+//           },
+//         }
+//       );
 
-    if (
-      !purchaseRes.data ||
-      purchaseRes.data.success === 0
-    ) {
-      return res.status(400).json({
-        success: 0,
-        message:
-          purchaseRes.data?.message ||
-          "Purchase failed",
-      });
-    }
+//     if (
+//       !purchaseRes.data ||
+//       purchaseRes.data.success === 0
+//     ) {
+//       return res.status(400).json({
+//         success: 0,
+//         message:
+//           purchaseRes.data?.message ||
+//           "Purchase failed",
+//       });
+//     }
 
-    const {
-      number,
-      orderid,
-      pool,
-    } = purchaseRes.data;
+//     const {
+//       number,
+//       orderid,
+//       pool,
+//     } = purchaseRes.data;
 
-    /* ==========================
-       DEDUCT WALLET
-    ========================== */
+//     /* ==========================
+//        DEDUCT WALLET
+//     ========================== */
 
-    user.walletBalanceNGN -=
-      sellingPriceNGN;
+//     user.walletBalanceNGN -=
+//       sellingPriceNGN;
 
-    await user.save();
+//     await user.save();
 
-    /* ==========================
-       SAVE ORDER
-    ========================== */
+//     /* ==========================
+//        SAVE ORDER
+//     ========================== */
 
-    const order =
-      new Order({
-        user: user._id,
+//     const order =
+//       new Order({
+//         user: user._id,
 
-        service: {
-          id: String(service),
-          name:
-            selectedService.name,
-        },
+//         service: {
+//           id: String(service),
+//           name:
+//             selectedService.name,
+//         },
 
-        country: {
-          id: String(country),
-          code:
-            selectedCountry.short_name,
-        },
+//         country: {
+//           id: String(country),
+//           code:
+//             selectedCountry.short_name,
+//         },
 
-        orderid,
-        number,
+//         orderid,
+//         number,
 
-        pool: pool || null,
+//         pool: pool || null,
 
-        baseCost:
-          basePriceNGN,
+//         baseCost:
+//           basePriceNGN,
 
-        priceCharged:
-          sellingPriceNGN,
+//         priceCharged:
+//           sellingPriceNGN,
 
-        profit:
-          sellingPriceNGN -
-          basePriceNGN,
+//         profit:
+//           sellingPriceNGN -
+//           basePriceNGN,
 
-        successRate,
+//         successRate,
 
-        status: "waiting",
-      });
+//         status: "waiting",
+//       });
 
-    await order.save();
+//     await order.save();
 
-    return res.json({
-      success: 1,
-      message:
-        "Number purchased successfully",
+//     return res.json({
+//       success: 1,
+//       message:
+//         "Number purchased successfully",
 
-      data: {
-        number,
-        orderid,
+//       data: {
+//         number,
+//         orderid,
 
-        pricePaid:
-          sellingPriceNGN,
+//         pricePaid:
+//           sellingPriceNGN,
 
-        countryCode:
-          selectedCountry.short_name,
+//         countryCode:
+//           selectedCountry.short_name,
 
-        serviceName:
-          selectedService.name,
+//         serviceName:
+//           selectedService.name,
 
-        pool:
-          pool || null,
+//         pool:
+//           pool || null,
 
-        successRate,
-      },
+//         successRate,
+//       },
 
-      remainingBalance:
-        user.walletBalanceNGN,
-    });
+//       remainingBalance:
+//         user.walletBalanceNGN,
+//     });
 
-  } catch (err) {
+//   } catch (err) {
 
-    console.error(
-      "Buy Error:",
-      err.response?.data ||
-      err.message
-    );
+//     console.error(
+//       "Buy Error:",
+//       err.response?.data ||
+//       err.message
+//     );
 
-    return res.status(500).json({
-      success: 0,
-      message:
-        err.response?.data?.message ||
-        "Purchase failed",
-    });
-  }
-};
+//     return res.status(500).json({
+//       success: 0,
+//       message:
+//         err.response?.data?.message ||
+//         "Purchase failed",
+//     });
+//   }
+// };
+
+
 
 // /* =====================================================
 //    BUY NUMBER (LIVE PRICE + HIGH PRICE PROTECTION)
