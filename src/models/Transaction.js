@@ -20,6 +20,23 @@ const transactionSchema = new mongoose.Schema(
       index: true,
     },
 
+    nowPaymentId: {
+    type: String,
+    index: true,
+},
+
+payAddress: {
+    type: String,
+},
+
+payAmount: {
+    type: Number,
+},
+
+payCurrency: {
+    type: String,
+},
+
     // Amount paid (NGN or converted amount)
     amount: {
       type: Number,
