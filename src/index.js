@@ -14,6 +14,7 @@ const walletRoutes = require('./routes/walletRoutes');
 const paystackRoutes = require("./routes/paystackRoutes");
 const korapayRoutes = require("./routes/korapayRoutes");
 const flutterwaveRoutes = require("./routes/flutterwaveRoutes");
+const nowpaymentsRoutes = require("./routes/nowpaymentsRoutes");
 const smspoolRoutes = require("./routes/smspoolRoutes");
 const transactionRoutes = require("./routes/transactionsRoutes");
 const adminAuthRoutes = require("./routes/adminAuthRoutes");
@@ -139,6 +140,7 @@ app.use("/api/admin/analytics", adminAnalyticsRoutes);
 app.use("/api/paystack/webhook", webhookLimiter, paystackRoutes);
 app.use("/api/korapay/webhook", webhookLimiter, korapayRoutes);
 app.use("/api/flutterwave/webhook", webhookLimiter, flutterwaveRoutes);
+app.use("/api/nowpayments", webhookLimiter, nowpaymentsRoutes);
 
 // ================= PAYMENT INITIALIZATION (STRICT) =================
 app.use("/api/paystack", paymentLimiter, paystackRoutes);
